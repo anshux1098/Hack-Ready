@@ -1,4 +1,9 @@
 import { parseAnnouncementText, type ParsedMilestoneDraft } from "./parser";
+import {
+  fetchLumaEvent,
+  fetchUnstopCompetition,
+  type PlatformDiscoveredMilestone,
+} from "./platformAdapters";
 import type { HackathonTrack, MissionBrief } from "./types";
 
 export interface EnrichInput {
@@ -10,7 +15,9 @@ export interface EnrichInput {
 export interface EnrichResult {
   brief: MissionBrief;
   discoveredMilestones: ParsedMilestoneDraft[];
+  structuredMilestones?: PlatformDiscoveredMilestone[];
   discoveredPrizePool?: string;
+  platformAdapter?: "unstop" | "luma";
   warning?: string;
   fetchError?: string;
 }
@@ -507,18 +514,49 @@ export async function enrichFromUrlOrText(
   let combinedText = (input.rawText || "").trim();
   let fetchError: string | undefined;
   let warning: string | undefined;
+  let structuredMilestones: PlatformDiscoveredMilestone[] | undefined;
+  let structuredPrizeBreakdown: string[] = [];
+  let structuredPrizePool: string | undefined;
+  let platformAdapter: "unstop" | "luma" | undefined;
 
   if (input.url && input.url.trim()) {
-    const fetched = await fetchUrlAsText(input.url.trim());
-    if (fetched.error) {
-      fetchError = fetched.error;
-      if (!combinedText) {
-        warning = fetched.error;
+    const cleanUrl = input.url.trim();
+    // Try native zero-auth platform adapters first (Unstop public API, Luma __NEXT_DATA__)
+    try {
+      const adapterResult =
+        (await fetchUnstopCompetition(cleanUrl)) ??
+        (await fetchLumaEvent(cleanUrl));
+      if (adapterResult && adapterResult.text) {
+        platformAdapter = adapterResult.platform;
+        combinedText = combinedText
+          ? `${combinedText}\n\n${adapterResult.text}`
+          : adapterResult.text;
+        if (adapterResult.milestones.length > 0) {
+          structuredMilestones = adapterResult.milestones;
+        }
+        if (adapterResult.prizeBreakdown.length > 0) {
+          structuredPrizeBreakdown = adapterResult.prizeBreakdown;
+        }
+        if (adapterResult.prizePool) {
+          structuredPrizePool = adapterResult.prizePool;
+        }
       }
-    } else if (fetched.text) {
-      combinedText = combinedText
-        ? `${combinedText}\n\n${fetched.text}`
-        : fetched.text;
+    } catch {
+      // Fall through to standard HTML fetch
+    }
+
+    if (!platformAdapter) {
+      const fetched = await fetchUrlAsText(cleanUrl);
+      if (fetched.error) {
+        fetchError = fetched.error;
+        if (!combinedText) {
+          warning = fetched.error;
+        }
+      } else if (fetched.text) {
+        combinedText = combinedText
+          ? `${combinedText}\n\n${fetched.text}`
+          : fetched.text;
+      }
     }
   }
 
@@ -553,10 +591,21 @@ export async function enrichFromUrlOrText(
         hackathonTitle: input.hackathonTitle,
       });
       return {
-        brief: geminiResult.brief,
+        brief: {
+          ...geminiResult.brief,
+          prize_breakdown:
+            geminiResult.brief.prize_breakdown.length > 0
+              ? geminiResult.brief.prize_breakdown
+              : structuredPrizeBreakdown,
+        },
         discoveredMilestones: parsedHints.milestones,
+        structuredMilestones,
         discoveredPrizePool:
-          geminiResult.prizePool || parsedHints.prize_pool || undefined,
+          structuredPrizePool ||
+          geminiResult.prizePool ||
+          parsedHints.prize_pool ||
+          undefined,
+        platformAdapter,
         warning,
         fetchError,
       };
@@ -571,10 +620,20 @@ export async function enrichFromUrlOrText(
     hackathonTitle: input.hackathonTitle,
   });
 
+  if (
+    structuredPrizeBreakdown.length > 0 &&
+    offlineBrief.prize_breakdown.length === 0
+  ) {
+    offlineBrief.prize_breakdown = structuredPrizeBreakdown;
+  }
+
   return {
     brief: offlineBrief,
     discoveredMilestones: parsedHints.milestones,
-    discoveredPrizePool: parsedHints.prize_pool || undefined,
+    structuredMilestones,
+    discoveredPrizePool:
+      structuredPrizePool || parsedHints.prize_pool || undefined,
+    platformAdapter,
     warning,
     fetchError,
   };
