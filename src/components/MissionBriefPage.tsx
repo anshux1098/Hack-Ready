@@ -52,6 +52,7 @@ import {
   type StageType,
 } from "@/lib/types";
 import { formatFriendlyDuration } from "@/lib/nudges";
+import { buildGoogleCalendarUrl } from "@/lib/ics";
 
 interface MissionBriefPageProps {
   initialHackathon: HackathonWithDetails;
@@ -1075,7 +1076,7 @@ export function MissionBriefPage({ initialHackathon }: MissionBriefPageProps) {
               )}
 
               {brief && brief.tracks.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
                   {brief.tracks.map((track, idx) => {
                     const isSelected = hackathon.selected_track_id === track.id;
                     return (
@@ -1473,6 +1474,21 @@ export function MissionBriefPage({ initialHackathon }: MissionBriefPageProps) {
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+                          {(() => {
+                            const gcalUrl = buildGoogleCalendarUrl(hackathon, m);
+                            if (!gcalUrl) return null;
+                            return (
+                              <a
+                                href={gcalUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                title="Add to Google Calendar (1-tap)"
+                                className="border border-[#141210] bg-[#EAE2D3] px-1.5 py-1 font-mono text-[9px] font-bold uppercase text-[#141210] hover:bg-[#1B4FD8] hover:text-[#FBF8F1]"
+                              >
+                                +GCAL
+                              </a>
+                            );
+                          })()}
                           <button
                             type="button"
                             onClick={() => startEditMilestone(m)}

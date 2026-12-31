@@ -1423,7 +1423,7 @@ export function DashboardClient() {
                                   )}
                                 </div>
 
-                                {/* 1-Line Next Step */}
+                                {/* 1-Line Next Step (click to tick off checklist item!) */}
                                 {(() => {
                                   const nextTask = h.checklist.find((c) => !c.is_done);
                                   const nextLabel =
@@ -1431,6 +1431,45 @@ export function DashboardClient() {
                                     nextMilestone?.title ??
                                     null;
                                   if (!nextLabel) return null;
+                                  if (nextTask) {
+                                    return (
+                                      <button
+                                        type="button"
+                                        onClick={async (e) => {
+                                          e.stopPropagation();
+                                          setHackathons((prev) =>
+                                            prev.map((item) =>
+                                              item.id === h.id
+                                                ? {
+                                                    ...item,
+                                                    checklist: item.checklist.map((c) =>
+                                                      c.id === nextTask.id
+                                                        ? { ...c, is_done: true }
+                                                        : c
+                                                    ),
+                                                  }
+                                                : item
+                                            )
+                                          );
+                                          await fetch(`/api/checklist/${nextTask.id}`, {
+                                            method: "PATCH",
+                                            headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({ is_done: true }),
+                                          });
+                                        }}
+                                        title="Click to mark this next step done"
+                                        className="w-full flex items-center gap-2 border-l-2 border-[#E03E2D] pl-2.5 py-0.5 text-left hover:bg-[#EAE2D3]/60 transition-colors"
+                                      >
+                                        <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-[#E03E2D] shrink-0">
+                                          NEXT
+                                        </span>
+                                        <span className="text-[11px] font-medium text-[#141210] truncate flex-1">
+                                          {nextLabel}
+                                        </span>
+                                        <Circle className="h-3.5 w-3.5 text-[#5C554C] shrink-0" />
+                                      </button>
+                                    );
+                                  }
                                   return (
                                     <div className="flex items-center gap-2 border-l-2 border-[#E03E2D] pl-2.5 py-0.5">
                                       <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-[#E03E2D] shrink-0">

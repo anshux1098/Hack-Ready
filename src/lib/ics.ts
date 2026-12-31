@@ -163,3 +163,42 @@ function buildMilestoneEvent(
   eventLines.push("END:VEVENT");
   return eventLines;
 }
+
+export function buildGoogleCalendarUrl(
+  hackathon: Pick<HackathonWithDetails, "title" | "platform" | "location" | "links" | "notes">,
+  milestone: Pick<Milestone, "title" | "stage_type" | "due_at_utc" | "is_date_only" | "is_tbd">
+): string | null {
+  if (milestone.is_tbd || !milestone.due_at_utc) return null;
+  const dueDate = new Date(milestone.due_at_utc);
+  if (Number.isNaN(dueDate.getTime())) return null;
+
+  const platformLabel = PLATFORM_META[hackathon.platform]?.label ?? "Hackathon";
+  const stageLabel = STAGE_LABELS[milestone.stage_type] ?? "Milestone";
+  const title = `[${platformLabel}] ${hackathon.title} — ${milestone.title}`;
+
+  let dates: string;
+  if (milestone.is_date_only) {
+    const startStr = formatDateOnly(dueDate);
+    const nextDay = new Date(dueDate.getTime() + 24 * 3600 * 1000);
+    dates = `${startStr}/${formatDateOnly(nextDay)}`;
+  } else {
+    const startDate = new Date(dueDate.getTime() - 30 * 60 * 1000);
+    dates = `${formatUtcTimestamp(startDate)}/${formatUtcTimestamp(dueDate)}`;
+  }
+
+  const details: string[] = [`Stage: ${stageLabel}`, `Platform: ${platformLabel}`];
+  if (hackathon.links.portal) details.push(`Portal: ${hackathon.links.portal}`);
+  if (hackathon.links.github) details.push(`GitHub: ${hackathon.links.github}`);
+  if (hackathon.notes) details.push(`Notes: ${hackathon.notes}`);
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates,
+    details: details.join("\n"),
+  });
+  if (hackathon.location) {
+    params.set("location", hackathon.location);
+  }
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}

@@ -116,6 +116,24 @@ function SettingsDrawerContent({
   const [copiedEnv, setCopiedEnv] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savingMode, setSavingMode] = useState(false);
+  const [versionInfo, setVersionInfo] = useState<{
+    current: string;
+    latest: string | null;
+    updateAvailable: boolean;
+    repoUrl: string;
+    offline: boolean;
+  } | null>(null);
+  const [checkingVersion, setCheckingVersion] = useState(false);
+
+  const handleCheckUpdate = async () => {
+    setCheckingVersion(true);
+    try {
+      const res = await fetch("/api/version", { cache: "no-store" });
+      if (res.ok) setVersionInfo(await res.json());
+    } finally {
+      setCheckingVersion(false);
+    }
+  };
   const [disconnecting, setDisconnecting] = useState(false);
   const [notifStatus, setNotifStatus] = useState<BrowserNotifStatus>(() =>
     getBrowserNotifStatus()
@@ -657,6 +675,53 @@ function SettingsDrawerContent({
                   );
                 })}
               </div>
+            </div>
+          </section>
+
+          {/* 05 // App Version & Updates */}
+          <section className="space-y-3 pt-5 border-t-2 border-dashed border-[#141210]/30">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141210]">
+                05 {"//"} App Version & Updates
+              </h3>
+              <button
+                type="button"
+                onClick={handleCheckUpdate}
+                disabled={checkingVersion}
+                className="inline-flex items-center gap-1 rounded-[2px] border border-[#141210] bg-[#EAE2D3] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#141210] hover:bg-[#141210] hover:text-[#F4EFE6] disabled:opacity-50 transition"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${checkingVersion ? "animate-spin" : ""}`}
+                />
+                {checkingVersion ? "Checking" : "Check"}
+              </button>
+            </div>
+
+            <div className="rounded-[2px] border-2 border-[#141210] bg-[#FBF8F1] p-3 font-mono text-[11px] space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[#5C554C]">Installed</span>
+                <span className="font-bold text-[#141210]">
+                  v{versionInfo?.current ?? "1.0.0"}
+                </span>
+              </div>
+              {versionInfo && (
+                <div className="text-[10px] pt-1 border-t border-dashed border-[#141210]/20">
+                  {versionInfo.updateAvailable ? (
+                    <span className="text-[#E03E2D] font-bold">
+                      Update v{versionInfo.latest} available — run{" "}
+                      <code>git pull</code> and restart!
+                    </span>
+                  ) : versionInfo.offline ? (
+                    <span className="text-[#5C554C]">
+                      Could not reach GitHub right now.
+                    </span>
+                  ) : (
+                    <span className="text-[#166534] font-bold">
+                      Up to date (latest: v{versionInfo.latest ?? versionInfo.current})
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </section>
         </div>
