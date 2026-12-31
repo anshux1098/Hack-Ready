@@ -1,4 +1,4 @@
-import type { StageType } from "./types";
+﻿import type { StageType } from "./types";
 
 export interface PlatformDiscoveredMilestone {
   title: string;
@@ -10,7 +10,7 @@ export interface PlatformDiscoveredMilestone {
 }
 
 export interface PlatformAdapterResult {
-  platform: "unstop" | "luma";
+  platform: "unstop" | "luma" | "devpost" | "devfolio";
   title?: string;
   text: string;
   milestones: PlatformDiscoveredMilestone[];
@@ -33,7 +33,7 @@ function stripHtmlBasic(html: string): string {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#8377;/gi, "₹")
+    .replace(/&#8377;/gi, "â‚¹")
     .replace(/[ \t]+/g, " ")
     .replace(/\n[ \t]+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
@@ -61,7 +61,7 @@ function inferStageType(title: string): StageType {
 }
 
 function formatInr(amount: number): string {
-  return `₹${amount.toLocaleString("en-IN")}`;
+  return `â‚¹${amount.toLocaleString("en-IN")}`;
 }
 
 export function extractUnstopCompetitionId(url: string): string | null {
@@ -79,6 +79,7 @@ export function extractUnstopCompetitionId(url: string): string | null {
     return null;
   }
 }
+
 
 export async function fetchUnstopCompetition(
   url: string
@@ -306,4 +307,190 @@ export async function fetchLumaEvent(
   } catch {
     return null;
   }
+}
+
+export function isDevpostUrl(url: string): boolean {
+  try {
+    const h = new URL(url).hostname.toLowerCase();
+    return h.endsWith(".devpost.com") && h !== "devpost.com" && h !== "www.devpost.com";
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchDevpostHackathon(
+  url: string
+): Promise<PlatformAdapterResult | null> {
+  if (!isDevpostUrl(url)) return null;
+
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": BROWSER_USER_AGENT,
+      Accept: "text/html,application/xhtml+xml",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) return null;
+
+  const html = await res.text();
+  const text = stripHtmlBasic(html);
+  if (text.length < 180) return null;
+
+  const titleMatch = html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
+  const title = titleMatch?.[1]?.replace(/\s*\|\s*Devpost\s*$/i, "").trim();
+
+  const prizeBreakdown: string[] = [];
+  const prizeMatches = html.matchAll(/<span[^>]*data-currency-value[^>]*>([^<]+)<\/span>/gi);
+  for (const pm of prizeMatches) {
+    const val = stripHtmlBasic(pm[1]);
+    if (val) prizeBreakdown.push(val);
+  }
+  const prizePool = prizeBreakdown[0];
+
+  const milestones: PlatformDiscoveredMilestone[] = [];
+  const deadlineMatch = html.match(
+    /submission[_\s-]*period[^>]*>[\s\S]{0,200}?([A-Z][a-z]{2}\s+\d{1,2},?\s+20\d{2})/i
+  );
+  if (deadlineMatch) {
+    const d = new Date(deadlineMatch[1]);
+    if (!Number.isNaN(d.getTime())) {
+      milestones.push({
+        title: "Devpost Submission Deadline",
+        stage_type: "submission",
+        due_at_utc: d.toISOString(),
+        original_timezone: "UTC",
+        is_date_only: true,
+        is_tbd: false,
+      });
+    }
+  }
+
+  return {
+    platform: "devpost",
+    title,
+    text,
+    milestones,
+    prizeBreakdown: prizeBreakdown.slice(0, 6),
+    prizePool,
+  };
+}
+
+export function isDevfolioUrl(url: string): boolean {
+  try {
+    const h = new URL(url).hostname.toLowerCase();
+    return h.endsWith(".devfolio.co") && h !== "devfolio.co" && h !== "www.devfolio.co";
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchDevfolioHackathon(
+  url: string
+): Promise<PlatformAdapterResult | null> {
+  if (!isDevfolioUrl(url)) return null;
+
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": BROWSER_USER_AGENT,
+      Accept: "text/html,application/xhtml+xml",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) return null;
+
+  const html = await res.text();
+  const nextDataMatch = html.match(
+    /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/i
+  );
+  if (!nextDataMatch) {
+    const fallbackText = stripHtmlBasic(html);
+    return fallbackText.length >= 250
+      ? { platform: "devfolio", text: fallbackText, milestones: [], prizeBreakdown: [] }
+      : null;
+  }
+
+  try {
+    const data = JSON.parse(nextDataMatch[1]) as {
+      props?: {
+        pageProps?: {
+          hackathon?: {
+            name?: string;
+            desc?: string;
+            tagline?: string;
+            starts_at?: string;
+            ends_at?: string;
+            prize_pool?: string | number;
+            themes?: Array<{ name?: string }>;
+          };
+        };
+      };
+    };
+
+    const h = data.props?.pageProps?.hackathon;
+    if (!h) return null;
+
+    const parts: string[] = [];
+    if (h.tagline) parts.push(h.tagline);
+    if (h.desc) parts.push(stripHtmlBasic(h.desc));
+    if (Array.isArray(h.themes) && h.themes.length > 0) {
+      parts.push(`Topics\n${h.themes.map((t) => `- ${t.name}`).join("\n")}`);
+    }
+
+    const milestones: PlatformDiscoveredMilestone[] = [];
+    if (h.starts_at) {
+      const d = new Date(h.starts_at);
+      if (!Number.isNaN(d.getTime())) {
+        milestones.push({
+          title: "Hackathon Starts",
+          stage_type: "prototype",
+          due_at_utc: d.toISOString(),
+          original_timezone: "Asia/Kolkata",
+          is_date_only: false,
+          is_tbd: false,
+        });
+      }
+    }
+    if (h.ends_at) {
+      const d = new Date(h.ends_at);
+      if (!Number.isNaN(d.getTime())) {
+        milestones.push({
+          title: "Final Submission",
+          stage_type: "submission",
+          due_at_utc: d.toISOString(),
+          original_timezone: "Asia/Kolkata",
+          is_date_only: false,
+          is_tbd: false,
+        });
+      }
+    }
+
+    const prizePool =
+      h.prize_pool !== undefined && h.prize_pool !== null && String(h.prize_pool).trim()
+        ? String(h.prize_pool).trim()
+        : undefined;
+
+    return {
+      platform: "devfolio",
+      title: h.name?.trim(),
+      text: parts.join("\n\n").trim(),
+      milestones,
+      prizeBreakdown: prizePool ? [prizePool] : [],
+      prizePool,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchViaPlatformAdapter(
+  url: string
+): Promise<PlatformAdapterResult | null> {
+  return (
+    (await fetchUnstopCompetition(url)) ??
+    (await fetchLumaEvent(url)) ??
+    (await fetchDevfolioHackathon(url)) ??
+    (await fetchDevpostHackathon(url))
+  );
 }

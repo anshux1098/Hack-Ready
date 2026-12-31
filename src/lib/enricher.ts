@@ -1,7 +1,6 @@
 import { parseAnnouncementText, type ParsedMilestoneDraft } from "./parser";
 import {
-  fetchLumaEvent,
-  fetchUnstopCompetition,
+  fetchViaPlatformAdapter,
   type PlatformDiscoveredMilestone,
 } from "./platformAdapters";
 import type { HackathonTrack, MissionBrief } from "./types";
@@ -17,7 +16,7 @@ export interface EnrichResult {
   discoveredMilestones: ParsedMilestoneDraft[];
   structuredMilestones?: PlatformDiscoveredMilestone[];
   discoveredPrizePool?: string;
-  platformAdapter?: "unstop" | "luma";
+  platformAdapter?: "unstop" | "luma" | "devpost" | "devfolio";
   warning?: string;
   fetchError?: string;
 }
@@ -517,15 +516,13 @@ export async function enrichFromUrlOrText(
   let structuredMilestones: PlatformDiscoveredMilestone[] | undefined;
   let structuredPrizeBreakdown: string[] = [];
   let structuredPrizePool: string | undefined;
-  let platformAdapter: "unstop" | "luma" | undefined;
+  let platformAdapter: "unstop" | "luma" | "devpost" | "devfolio" | undefined;
 
   if (input.url && input.url.trim()) {
     const cleanUrl = input.url.trim();
-    // Try native zero-auth platform adapters first (Unstop public API, Luma __NEXT_DATA__)
+    // Try native zero-auth platform adapters first (Unstop, Luma, Devfolio, Devpost)
     try {
-      const adapterResult =
-        (await fetchUnstopCompetition(cleanUrl)) ??
-        (await fetchLumaEvent(cleanUrl));
+      const adapterResult = await fetchViaPlatformAdapter(cleanUrl);
       if (adapterResult && adapterResult.text) {
         platformAdapter = adapterResult.platform;
         combinedText = combinedText

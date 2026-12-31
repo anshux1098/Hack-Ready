@@ -59,6 +59,35 @@ export function AddHackathonModal({
   const [entryMode, setEntryMode] = useState<"manual" | "paste">(initialTab);
   const [rawPaste, setRawPaste] = useState("");
   const [parseHints, setParseHints] = useState<string[]>([]);
+  const [quickUrl, setQuickUrl] = useState("");
+  const [importingUrl, setImportingUrl] = useState(false);
+
+  const handleImportFromUrl = async () => {
+    if (!quickUrl.trim()) return;
+    setImportingUrl(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/hackathons/from-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: quickUrl.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        hackathon?: HackathonWithDetails;
+      };
+      if (!res.ok || !data.hackathon) {
+        throw new Error(data.error || "Could not import from that URL.");
+      }
+      setQuickUrl("");
+      onCreated(data.hackathon);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to import URL");
+    } finally {
+      setImportingUrl(false);
+    }
+  };
 
   const [title, setTitle] = useState("");
   const [platform, setPlatform] = useState<Platform>("unstop");
@@ -295,6 +324,28 @@ export function AddHackathonModal({
             className="rounded-[2px] border-2 border-[#141210] bg-[#FBF8F1] p-1.5 text-[#141210] hover:bg-[#141210] hover:text-[#F4EFE6] transition shrink-0"
           >
             <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Instant URL Import Bar */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 border-b-2 border-[#141210] bg-[#141210] px-6 py-2.5">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#EAE2D3] shrink-0">
+            FAST // URL
+          </span>
+          <input
+            type="url"
+            value={quickUrl}
+            onChange={(e) => setQuickUrl(e.target.value)}
+            placeholder="Paste Unstop, Luma, Devfolio, or Devpost link → auto-create!"
+            className="flex-1 rounded-[2px] border border-[#F4EFE6]/40 bg-[#FBF8F1] px-3 py-1.5 font-mono text-[11px] text-[#141210] placeholder:text-[#787065] focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={!quickUrl.trim() || importingUrl}
+            onClick={handleImportFromUrl}
+            className="rounded-[2px] border border-[#E03E2D] bg-[#E03E2D] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#FBF8F1] hover:bg-[#c73324] disabled:opacity-50 transition shrink-0"
+          >
+            {importingUrl ? "IMPORTING…" : "IMPORT LINK"}
           </button>
         </div>
 

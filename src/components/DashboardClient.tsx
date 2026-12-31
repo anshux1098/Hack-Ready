@@ -163,6 +163,7 @@ export function DashboardClient() {
   });
   const [pendingOpen, setPendingOpen] = useState(false);
   const [syncingGmail, setSyncingGmail] = useState(false);
+  const [refreshingPortals, setRefreshingPortals] = useState(false);
   const [syncNotice, setSyncNotice] = useState<{
     kind: "success" | "error";
     text: string;
@@ -215,6 +216,40 @@ export function DashboardClient() {
       setLoading(false);
     }
   }, []);
+
+  const handleRefreshPortals = useCallback(async () => {
+    setRefreshingPortals(true);
+    setSyncNotice(null);
+    try {
+      const res = await fetch("/api/hackathons/refresh-portals", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        checked?: number;
+        changes?: Array<{
+          hackathonTitle: string;
+          milestoneTitle: string;
+          kind: string;
+        }>;
+      };
+      if (!res.ok) {
+        setSyncNotice({ kind: "error", text: data.error || "Portal refresh failed." });
+        return;
+      }
+      const changeCount = data.changes?.length ?? 0;
+      setSyncNotice({
+        kind: "success",
+        text:
+          changeCount > 0
+            ? `Checked ${data.checked ?? 0} portal(s) · ${changeCount} deadline/round update(s) applied!`
+            : `Checked ${data.checked ?? 0} portal(s) · All deadlines up to date.`,
+      });
+      await loadAll();
+    } catch {
+      setSyncNotice({ kind: "error", text: "Network error refreshing portals." });
+    } finally {
+      setRefreshingPortals(false);
+    }
+  }, [loadAll]);
 
   const handleSyncGmail = useCallback(async () => {
     if (!gmailStatus.configured) {
@@ -778,6 +813,19 @@ export function DashboardClient() {
                 </span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={handleRefreshPortals}
+              disabled={refreshingPortals}
+              title="Re-check Unstop, Luma, Devfolio & Devpost for deadline extensions"
+              className="hidden lg:inline-flex items-center gap-1.5 border-2 border-[#141210] bg-[#FBF8F1] px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase text-[#141210] shadow-[3px_3px_0px_#141210] hover:bg-[#EAE2D3] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#141210] disabled:opacity-50 transition-all"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshingPortals ? "animate-spin" : ""}`}
+              />
+              {refreshingPortals ? "CHECKING…" : "REFRESH"}
+            </button>
 
             <button
               type="button"

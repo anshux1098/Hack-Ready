@@ -649,6 +649,63 @@ export function MissionBriefPage({ initialHackathon }: MissionBriefPageProps) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                const activeTrack = hackathon.brief?.tracks.find(
+                  (t) => t.id === hackathon.selected_track_id
+                );
+                const nextMs = hackathon.milestones
+                  .filter((m) => m.status !== "done" && m.status !== "skipped")
+                  .slice(0, 3)
+                  .map((m) => {
+                    const dt = m.is_tbd || !m.due_at_utc
+                      ? "TBD"
+                      : new Date(m.due_at_utc).toLocaleString("en-IN", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                          timeZone: "Asia/Kolkata",
+                        }) + " IST";
+                    return `• ${m.title}: ${dt}`;
+                  });
+                const openTasks = hackathon.checklist
+                  .filter((c) => !c.is_done)
+                  .slice(0, 4)
+                  .map((c) => `[ ] ${c.label}`);
+                const lines = [
+                  `*${hackathon.title}* (${platformMeta.label})`,
+                  hackathon.prize_pool ? `Prize: ${hackathon.prize_pool}` : "",
+                  activeTrack ? `Active Track: ${activeTrack.title}` : "",
+                  nextMs.length > 0 ? `\nDeadlines:\n${nextMs.join("\n")}` : "",
+                  openTasks.length > 0 ? `\nOpen Tasks:\n${openTasks.join("\n")}` : "",
+                  hackathon.links.portal ? `\nPortal: ${hackathon.links.portal}` : "",
+                  hackathon.links.github ? `GitHub: ${hackathon.links.github}` : "",
+                ].filter(Boolean);
+                try {
+                  await navigator.clipboard.writeText(lines.join("\n"));
+                  setCopiedKey("team-brief");
+                  setTimeout(() => setCopiedKey(null), 1800);
+                } catch {
+                  // ignore
+                }
+              }}
+              className="inline-flex items-center gap-1.5 border-2 border-[#141210] bg-[#EAE2D3] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#141210] hover:bg-[#141210] hover:text-[#F4EFE6] transition"
+              title="Copy WhatsApp / Discord team brief"
+            >
+              {copiedKey === "team-brief" ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#166534]" />
+                  <span className="hidden sm:inline">COPIED</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">TEAM BRIEF</span>
+                </>
+              )}
+            </button>
             <a
               href={`/api/export/ics?hackathonId=${hackathon.id}`}
               className="inline-flex items-center gap-1.5 border-2 border-[#141210] bg-[#FBF8F1] px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#141210] hover:bg-[#141210] hover:text-[#F4EFE6] transition"
