@@ -2,6 +2,7 @@
 
 **A local-first Hackathon Field Manual & Command Board** built to juggle 4–5+ simultaneous hackathons across **Unstop, Sarvam, HackerRank, Devfolio, Devpost, MLH, Luma**, and college portals — without losing track of multi-stage rounds, overlapping deadlines, or problem statements.
 
+![CI](https://github.com/anshux1098/Hack-Ready/actions/workflows/ci.yml/badge.svg)
 ![Next.js](https://img.shields.io/badge/Next.js-16-141210?style=flat-square&logo=next.js)
 ![React](https://img.shields.io/badge/React-19-1B4FD8?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-24%2B-166534?style=flat-square&logo=node.js)
@@ -101,9 +102,9 @@ npm run dev
 
 Open **http://localhost:3000**.
 
-### 1-Click Launchers
-- **Windows:** Double-click **`start.bat`** (automatically prefers `C:\Program Files\nodejs` Node 24 if `nvm` points to an older version).
-- **macOS / Linux:** Run `./start.sh`.
+### 1-Click Launchers (No Terminal Needed)
+- **Windows:** Double-click **`start.bat`** (auto-selects `C:\Program Files\nodejs` Node 24 if `nvm` points to an older version, installs deps on first run, and opens `http://localhost:3000`). Run **`create-shortcut.bat`** once to pin a **"Hack-Ready"** icon straight to your Desktop (starts minimized & opens your browser automatically!).
+- **macOS / Linux:** Run `./start.sh` once (or `chmod +x start.sh && ./start.sh`).
 
 ---
 
