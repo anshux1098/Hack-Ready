@@ -1,26 +1,193 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: #f4efe6;
+  --color-foreground: #141210;
+  --color-paper: #f4efe6;
+  --color-card: #fbf8f1;
+  --color-manila: #eae2d3;
+  --color-ink: #141210;
+  --color-muted: #5c554c;
+  --color-vermilion: #e03e2d;
+  --color-cobalt: #1b4fd8;
+  --color-forest: #166534;
+  --color-ochre: #b45309;
+  --font-display: var(--font-display), Georgia, serif;
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #f4efe6;
+    background-image:
+      linear-gradient(to right, rgba(20, 18, 16, 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 18, 16, 0.055) 1px, transparent 1px),
+      radial-gradient(circle at 0% 0%, rgba(180, 83, 9, 0.05), transparent 42%);
+    background-size: 24px 24px, 24px 24px, 100% 100%;
+    background-attachment: fixed;
+    color: #141210;
+  }
+
+  ::selection {
+    background: #e03e2d;
+    color: #fbf8f1;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #1b4fd8;
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 140ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Field Manual / Swiss War-Board tactile surface classes */
+.ink-card {
+  background-color: #fbf8f1;
+  border: 2px solid #141210;
+  box-shadow: 4px 4px 0px #141210;
+}
+
+.ink-card-interactive {
+  background-color: #fbf8f1;
+  border: 2px solid #141210;
+  box-shadow: 4px 4px 0px #141210;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease;
+}
+
+.ink-card-interactive:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px #141210;
+}
+
+.ink-card-interactive:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0px 0px 0px #141210;
+}
+
+.carbon-panel {
+  background-color: #141210;
+  color: #f4efe6;
+  border: 2px solid #141210;
+  box-shadow: 4px 4px 0px #e03e2d;
+}
+
+.clash-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(224, 62, 45, 0.14),
+    rgba(224, 62, 45, 0.14) 6px,
+    rgba(251, 248, 241, 0.92) 6px,
+    rgba(251, 248, 241, 0.92) 12px
+  );
+}
+
+.stamp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border: 1.5px solid currentColor;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+
+.perforated {
+  border-top: 1.5px dashed rgba(20, 18, 16, 0.3);
+}
+
+/* Subtle drawer & backdrop motion */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0.7;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 140ms ease-out both;
+}
+
+.animate-drawer-in {
+  animation: drawerSlideIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-drawer-in {
+    animation: none;
+  }
+  .ink-card-interactive:hover,
+  .ink-card-interactive:active {
+    transform: none;
+  }
+}
+
+/* Crisp archival paper scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #eae2d3;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(20, 18, 16, 0.35);
+  border: 1px solid #eae2d3;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #141210;
+}
+
+/* Date/time input styling on archival paper */
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
 }
